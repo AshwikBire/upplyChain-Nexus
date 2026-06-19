@@ -1,0 +1,1337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>NexusChain — Supply Chain Intelligence</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800;900&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+:root{
+--bg-void:#040608;
+--bg-deep:#070b10;
+--bg-card:rgba(12,18,28,0.85);
+--bg-glass:rgba(15,22,38,0.6);
+--maroon:#6b0f1a;
+--maroon-mid:#8b1a28;
+--maroon-bright:#b02235;
+--maroon-glow:#c62a3f;
+--neon-cyan:#00f5ff;
+--neon-teal:#00d4c8;
+--neon-blue:#0080ff;
+--neon-purple:#a855f7;
+--neon-gold:#ffd700;
+--neon-green:#00ff88;
+--text-primary:#e8f4f8;
+--text-secondary:#8bafc4;
+--text-muted:#4a6478;
+--border-subtle:rgba(0,245,255,0.08);
+--border-glow:rgba(0,245,255,0.25);
+--font-display:'Orbitron',monospace;
+--font-body:'Inter',sans-serif;
+--font-mono:'JetBrains Mono',monospace;
+--sidebar-w:260px;
+--topbar-h:64px;
+--radius:12px;
+--radius-lg:18px;
+--trans:cubic-bezier(0.4,0,0.2,1);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+background:var(--bg-void);
+color:var(--text-primary);
+font-family:var(--font-body);
+min-height:100vh;
+overflow-x:hidden;
+perspective:1200px;
+}
+
+/* ── LOADER ── */
+#loader{
+position:fixed;inset:0;z-index:9999;
+background:var(--bg-void);
+display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;
+transition:opacity 0.6s var(--trans),visibility 0.6s;
+}
+#loader.hidden{opacity:0;visibility:hidden;pointer-events:none}
+.loader-logo{
+font-family:var(--font-display);font-size:2rem;font-weight:900;letter-spacing:6px;
+background:linear-gradient(135deg,var(--maroon-glow),var(--neon-cyan),var(--maroon-bright));
+-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+animation:pulseGlow 1.5s ease-in-out infinite;
+}
+.loader-bar-wrap{width:280px;height:3px;background:rgba(255,255,255,0.06);border-radius:99px;overflow:hidden}
+.loader-bar{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--maroon-glow),var(--neon-cyan));
+animation:loadProgress 2.2s ease-in-out forwards;}
+.loader-text{font-family:var(--font-mono);font-size:0.72rem;color:var(--text-muted);letter-spacing:3px;
+animation:fadeFlicker 0.8s ease-in-out infinite alternate;}
+@keyframes loadProgress{0%{width:0}60%{width:70%}85%{width:92%}100%{width:100%}}
+@keyframes pulseGlow{0%,100%{filter:drop-shadow(0 0 12px var(--neon-cyan))}50%{filter:drop-shadow(0 0 28px var(--maroon-glow))}}
+@keyframes fadeFlicker{from{opacity:0.4}to{opacity:1}}
+
+/* ── BG GRID ── */
+body::before{
+content:'';position:fixed;inset:0;z-index:0;
+background-image:
+linear-gradient(rgba(0,245,255,0.03) 1px,transparent 1px),
+linear-gradient(90deg,rgba(0,245,255,0.03) 1px,transparent 1px);
+background-size:44px 44px;
+pointer-events:none;
+}
+body::after{
+content:'';position:fixed;inset:0;z-index:0;
+background:radial-gradient(ellipse 70% 55% at 30% 20%,rgba(107,15,26,0.22) 0%,transparent 60%),
+radial-gradient(ellipse 50% 40% at 80% 75%,rgba(0,128,255,0.1) 0%,transparent 55%);
+pointer-events:none;
+}
+
+/* ── SIDEBAR ── */
+#sidebar{
+position:fixed;left:0;top:0;bottom:0;width:var(--sidebar-w);z-index:200;
+background:rgba(6,10,18,0.92);
+border-right:1px solid var(--border-subtle);
+backdrop-filter:blur(24px);
+display:flex;flex-direction:column;
+transform:translateX(0);
+transition:transform 0.35s var(--trans),box-shadow 0.35s var(--trans);
+box-shadow:4px 0 40px rgba(0,0,0,0.6),1px 0 0 rgba(0,245,255,0.06);
+}
+#sidebar.collapsed{transform:translateX(calc(-1 * var(--sidebar-w)))}
+.sidebar-header{
+padding:20px 18px 16px;
+border-bottom:1px solid var(--border-subtle);
+display:flex;align-items:center;gap:12px;
+}
+.logo-3d{
+width:42px;height:42px;flex-shrink:0;
+}
+.logo-svg{width:100%;height:100%}
+.logo-mark{
+font-family:var(--font-display);font-size:1rem;font-weight:900;line-height:1.1;
+}
+.logo-mark span{
+display:block;
+background:linear-gradient(135deg,var(--neon-cyan),var(--maroon-glow));
+-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+.logo-mark small{font-size:0.48rem;color:var(--text-muted);letter-spacing:3px;-webkit-text-fill-color:var(--text-muted)}
+.sidebar-nav{flex:1;padding:14px 10px;overflow-y:auto}
+.nav-group-label{
+font-size:0.58rem;font-weight:600;letter-spacing:3px;color:var(--text-muted);
+padding:10px 10px 5px;text-transform:uppercase;
+}
+.nav-item{
+display:flex;align-items:center;gap:11px;padding:10px 12px;
+border-radius:10px;cursor:pointer;transition:all 0.22s var(--trans);
+font-size:0.82rem;font-weight:500;color:var(--text-secondary);
+position:relative;margin-bottom:2px;
+border:1px solid transparent;
+}
+.nav-item i{width:18px;text-align:center;font-size:0.88rem;transition:color 0.2s}
+.nav-item:hover{
+background:rgba(0,245,255,0.06);
+color:var(--neon-cyan);
+border-color:rgba(0,245,255,0.12);
+}
+.nav-item:hover i{color:var(--neon-cyan)}
+.nav-item.active{
+background:linear-gradient(135deg,rgba(107,15,26,0.5),rgba(0,245,255,0.08));
+color:var(--neon-cyan);
+border-color:rgba(0,245,255,0.2);
+box-shadow:inset 0 0 20px rgba(0,245,255,0.04),0 0 20px rgba(107,15,26,0.3);
+}
+.nav-item.active::before{
+content:'';position:absolute;left:-10px;top:50%;transform:translateY(-50%);
+width:3px;height:60%;background:linear-gradient(180deg,var(--neon-cyan),var(--maroon-glow));
+border-radius:99px;box-shadow:0 0 8px var(--neon-cyan);
+}
+.nav-item.active i{color:var(--neon-cyan);text-shadow:0 0 8px var(--neon-cyan)}
+.nav-badge{
+margin-left:auto;background:var(--maroon-bright);color:#fff;
+font-size:0.6rem;font-weight:700;padding:2px 7px;border-radius:99px;
+font-family:var(--font-mono);
+}
+.sidebar-footer{
+padding:14px 10px;border-top:1px solid var(--border-subtle);
+}
+.user-card{
+display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;
+background:rgba(255,255,255,0.03);
+}
+.avatar{
+width:34px;height:34px;border-radius:50%;
+background:linear-gradient(135deg,var(--maroon-bright),var(--neon-cyan));
+display:flex;align-items:center;justify-content:center;font-size:0.8rem;font-weight:700;
+flex-shrink:0;border:1.5px solid rgba(0,245,255,0.3);
+}
+.user-info{flex:1;min-width:0}
+.user-name{font-size:0.78rem;font-weight:600;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.user-role{font-size:0.62rem;color:var(--text-muted)}
+.status-dot{
+width:8px;height:8px;border-radius:50%;background:var(--neon-green);
+box-shadow:0 0 6px var(--neon-green);animation:statusPulse 2s infinite;
+}
+@keyframes statusPulse{0%,100%{opacity:1}50%{opacity:0.5}}
+
+/* ── TOPBAR ── */
+#topbar{
+position:fixed;top:0;left:var(--sidebar-w);right:0;height:var(--topbar-h);z-index:150;
+background:rgba(6,10,18,0.9);
+border-bottom:1px solid var(--border-subtle);
+backdrop-filter:blur(20px);
+display:flex;align-items:center;padding:0 20px 0 16px;gap:14px;
+transition:left 0.35s var(--trans);
+}
+#topbar.full{left:0}
+.topbar-toggle{
+width:36px;height:36px;border-radius:8px;border:1px solid var(--border-subtle);
+background:rgba(255,255,255,0.03);cursor:pointer;
+display:flex;align-items:center;justify-content:center;flex-shrink:0;
+color:var(--text-secondary);transition:all 0.2s;
+}
+.topbar-toggle:hover{border-color:var(--border-glow);color:var(--neon-cyan);background:rgba(0,245,255,0.05)}
+.topbar-breadcrumb{
+font-family:var(--font-display);font-size:0.72rem;font-weight:600;
+letter-spacing:2px;color:var(--text-secondary);
+display:flex;align-items:center;gap:8px;
+}
+.topbar-breadcrumb span{color:var(--neon-cyan)}
+.topbar-search{
+flex:1;max-width:380px;margin:0 auto 0 24px;
+position:relative;
+}
+.topbar-search input{
+width:100%;padding:8px 14px 8px 38px;
+background:rgba(255,255,255,0.04);border:1px solid var(--border-subtle);
+border-radius:8px;color:var(--text-primary);font-size:0.8rem;
+font-family:var(--font-body);
+transition:all 0.2s;
+}
+.topbar-search input::placeholder{color:var(--text-muted)}
+.topbar-search input:focus{outline:none;border-color:var(--border-glow);background:rgba(0,245,255,0.04);box-shadow:0 0 0 3px rgba(0,245,255,0.06)}
+.topbar-search i{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--text-muted);font-size:0.8rem}
+.topbar-actions{display:flex;align-items:center;gap:10px;margin-left:auto}
+.top-btn{
+width:36px;height:36px;border-radius:8px;border:1px solid var(--border-subtle);
+background:rgba(255,255,255,0.03);cursor:pointer;
+display:flex;align-items:center;justify-content:center;
+color:var(--text-secondary);transition:all 0.2s;font-size:0.85rem;position:relative;
+}
+.top-btn:hover{border-color:var(--border-glow);color:var(--neon-cyan);box-shadow:0 0 12px rgba(0,245,255,0.12)}
+.top-btn .badge{
+position:absolute;top:-4px;right:-4px;
+width:16px;height:16px;border-radius:50%;background:var(--maroon-bright);
+font-size:0.55rem;font-weight:700;display:flex;align-items:center;justify-content:center;
+border:2px solid var(--bg-void);
+}
+.time-display{font-family:var(--font-mono);font-size:0.75rem;color:var(--text-muted);letter-spacing:1px;white-space:nowrap}
+
+/* ── MAIN CONTENT ── */
+#main{
+margin-left:var(--sidebar-w);margin-top:var(--topbar-h);
+min-height:calc(100vh - var(--topbar-h));
+padding:24px;z-index:10;position:relative;
+transition:margin-left 0.35s var(--trans);
+}
+#main.full{margin-left:0}
+
+/* ── SECTIONS ── */
+.section{display:none;animation:sectionIn 0.4s var(--trans) forwards}
+.section.active{display:block}
+@keyframes sectionIn{
+from{opacity:0;transform:translateY(16px) scale(0.99)}
+to{opacity:1;transform:translateY(0) scale(1)}
+}
+.section-title{
+font-family:var(--font-display);font-size:1.1rem;font-weight:700;
+letter-spacing:2px;color:var(--text-primary);
+display:flex;align-items:center;gap:10px;margin-bottom:20px;
+}
+.section-title::after{
+content:'';flex:1;height:1px;
+background:linear-gradient(90deg,rgba(0,245,255,0.3),transparent);margin-left:12px;
+}
+
+/* ── KPI CARDS ── */
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-bottom:24px}
+.kpi-card{
+background:var(--bg-card);
+border:1px solid var(--border-subtle);
+border-radius:var(--radius-lg);padding:20px;
+backdrop-filter:blur(20px);
+position:relative;overflow:hidden;
+transition:transform 0.25s var(--trans),box-shadow 0.25s var(--trans),border-color 0.25s;
+cursor:default;
+}
+.kpi-card::before{
+content:'';position:absolute;inset:0;
+background:linear-gradient(135deg,rgba(255,255,255,0.03) 0%,transparent 60%);
+border-radius:inherit;pointer-events:none;
+}
+.kpi-card:hover{
+transform:translateY(-4px) scale(1.01);
+box-shadow:0 20px 60px rgba(0,0,0,0.5),0 0 30px rgba(0,245,255,0.08);
+border-color:rgba(0,245,255,0.2);
+}
+.kpi-top{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:16px}
+.kpi-icon{
+width:44px;height:44px;border-radius:10px;
+display:flex;align-items:center;justify-content:center;font-size:1.1rem;
+}
+.kpi-icon.cyan{background:rgba(0,245,255,0.12);color:var(--neon-cyan);box-shadow:0 0 16px rgba(0,245,255,0.15)}
+.kpi-icon.maroon{background:rgba(107,15,26,0.35);color:var(--maroon-glow);box-shadow:0 0 16px rgba(198,42,63,0.2)}
+.kpi-icon.purple{background:rgba(168,85,247,0.12);color:var(--neon-purple);box-shadow:0 0 16px rgba(168,85,247,0.15)}
+.kpi-icon.gold{background:rgba(255,215,0,0.1);color:var(--neon-gold);box-shadow:0 0 16px rgba(255,215,0,0.12)}
+.kpi-icon.green{background:rgba(0,255,136,0.1);color:var(--neon-green);box-shadow:0 0 16px rgba(0,255,136,0.12)}
+.kpi-trend{
+font-size:0.68rem;font-weight:600;padding:4px 9px;border-radius:99px;
+font-family:var(--font-mono);
+}
+.kpi-trend.up{background:rgba(0,255,136,0.12);color:var(--neon-green)}
+.kpi-trend.down{background:rgba(198,42,63,0.12);color:var(--maroon-glow)}
+.kpi-value{font-family:var(--font-display);font-size:2rem;font-weight:800;line-height:1;margin-bottom:6px;color:#fff}
+.kpi-label{font-size:0.75rem;color:var(--text-secondary);font-weight:500;letter-spacing:0.5px}
+.kpi-bar{height:3px;background:rgba(255,255,255,0.06);border-radius:99px;margin-top:16px;overflow:hidden}
+.kpi-bar-fill{height:100%;border-radius:99px;transition:width 1s ease}
+
+/* ── CHARTS GRID ── */
+.charts-row{display:grid;gap:16px;margin-bottom:24px}
+.charts-row-2{grid-template-columns:1fr 1fr}
+.charts-row-3{grid-template-columns:2fr 1fr}
+.chart-card{
+background:var(--bg-card);border:1px solid var(--border-subtle);
+border-radius:var(--radius-lg);padding:20px;backdrop-filter:blur(20px);
+}
+.chart-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.chart-title{font-family:var(--font-display);font-size:0.72rem;font-weight:700;letter-spacing:2px;color:var(--text-secondary)}
+.chart-badge{
+font-size:0.6rem;font-family:var(--font-mono);padding:3px 9px;
+border-radius:99px;border:1px solid rgba(0,245,255,0.2);color:var(--neon-cyan);
+}
+.chart-wrap{position:relative;height:240px}
+
+/* ── TABLE ── */
+.table-card{
+background:var(--bg-card);border:1px solid var(--border-subtle);
+border-radius:var(--radius-lg);overflow:hidden;backdrop-filter:blur(20px);
+margin-bottom:24px;
+}
+.table-toolbar{
+display:flex;align-items:center;gap:12px;padding:16px 20px;
+border-bottom:1px solid var(--border-subtle);flex-wrap:wrap;
+}
+.table-search{position:relative;flex:1;min-width:180px;max-width:320px}
+.table-search input{
+width:100%;padding:7px 12px 7px 34px;
+background:rgba(255,255,255,0.04);border:1px solid var(--border-subtle);
+border-radius:8px;color:var(--text-primary);font-size:0.78rem;font-family:var(--font-body);
+}
+.table-search input:focus{outline:none;border-color:var(--border-glow)}
+.table-search i{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--text-muted);font-size:0.75rem}
+.filter-btn{
+padding:7px 14px;border-radius:8px;border:1px solid var(--border-subtle);
+background:rgba(255,255,255,0.03);color:var(--text-secondary);font-size:0.75rem;
+cursor:pointer;transition:all 0.2s;
+}
+.filter-btn:hover,.filter-btn.active{border-color:var(--border-glow);color:var(--neon-cyan);background:rgba(0,245,255,0.06)}
+.table-count{margin-left:auto;font-family:var(--font-mono);font-size:0.7rem;color:var(--text-muted)}
+.data-table{width:100%;border-collapse:collapse;font-size:0.78rem}
+.data-table th{
+padding:10px 16px;text-align:left;
+font-family:var(--font-display);font-size:0.58rem;font-weight:600;letter-spacing:2px;
+color:var(--text-muted);background:rgba(255,255,255,0.02);
+border-bottom:1px solid var(--border-subtle);cursor:pointer;user-select:none;
+white-space:nowrap;
+}
+.data-table th:hover{color:var(--neon-cyan)}
+.data-table th.sorted-asc::after{content:' ▲';font-size:0.5rem}
+.data-table th.sorted-desc::after{content:' ▼';font-size:0.5rem}
+.data-table td{padding:10px 16px;border-bottom:1px solid rgba(255,255,255,0.04);color:var(--text-secondary);white-space:nowrap}
+.data-table tr:hover td{background:rgba(0,245,255,0.03);color:var(--text-primary)}
+.status-pill{
+display:inline-flex;align-items:center;gap:5px;
+padding:3px 10px;border-radius:99px;font-size:0.67rem;font-weight:600;
+}
+.s-delivered{background:rgba(0,255,136,0.1);color:var(--neon-green);border:1px solid rgba(0,255,136,0.2)}
+.s-transit{background:rgba(0,128,255,0.1);color:var(--neon-blue);border:1px solid rgba(0,128,255,0.2)}
+.s-processing{background:rgba(255,215,0,0.1);color:var(--neon-gold);border:1px solid rgba(255,215,0,0.2)}
+.s-cancelled{background:rgba(198,42,63,0.12);color:var(--maroon-glow);border:1px solid rgba(198,42,63,0.2)}
+.s-pending{background:rgba(168,85,247,0.1);color:var(--neon-purple);border:1px solid rgba(168,85,247,0.2)}
+.s-returned{background:rgba(255,255,255,0.05);color:var(--text-muted);border:1px solid var(--border-subtle)}
+.table-pagination{
+display:flex;align-items:center;gap:8px;padding:12px 20px;
+border-top:1px solid var(--border-subtle);flex-wrap:wrap;
+}
+.page-btn{
+padding:5px 12px;border-radius:6px;border:1px solid var(--border-subtle);
+background:rgba(255,255,255,0.03);color:var(--text-secondary);font-size:0.75rem;
+cursor:pointer;transition:all 0.2s;
+}
+.page-btn:hover,.page-btn.active{border-color:var(--border-glow);color:var(--neon-cyan);background:rgba(0,245,255,0.06)}
+.page-info{font-family:var(--font-mono);font-size:0.7rem;color:var(--text-muted);margin-left:auto}
+
+/* ── ALERTS PANEL ── */
+.alerts-panel{
+background:var(--bg-card);border:1px solid var(--border-subtle);
+border-radius:var(--radius-lg);padding:18px 20px;backdrop-filter:blur(20px);
+margin-bottom:24px;
+}
+.alert-item{
+display:flex;align-items:flex-start;gap:12px;padding:12px 0;
+border-bottom:1px solid rgba(255,255,255,0.04);
+}
+.alert-item:last-child{border-bottom:none}
+.alert-dot{
+width:32px;height:32px;border-radius:8px;flex-shrink:0;
+display:flex;align-items:center;justify-content:center;font-size:0.82rem;
+margin-top:1px;
+}
+.a-critical{background:rgba(198,42,63,0.15);color:var(--maroon-glow)}
+.a-warning{background:rgba(255,215,0,0.1);color:var(--neon-gold)}
+.a-info{background:rgba(0,245,255,0.08);color:var(--neon-cyan)}
+.a-success{background:rgba(0,255,136,0.08);color:var(--neon-green)}
+.alert-content{flex:1;min-width:0}
+.alert-msg{font-size:0.8rem;color:var(--text-primary);font-weight:500;margin-bottom:3px}
+.alert-time{font-family:var(--font-mono);font-size:0.65rem;color:var(--text-muted)}
+
+/* ── MINI METRICS ROW ── */
+.mini-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:20px}
+.mini-card{
+background:rgba(12,18,28,0.7);border:1px solid var(--border-subtle);border-radius:10px;padding:14px;
+display:flex;align-items:center;gap:10px;
+}
+.mini-icon{font-size:1.1rem;width:32px;text-align:center}
+.mini-val{font-family:var(--font-display);font-size:1rem;font-weight:700;color:#fff}
+.mini-lbl{font-size:0.65rem;color:var(--text-muted);margin-top:2px}
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(0,245,255,0.15);border-radius:99px}
+::-webkit-scrollbar-thumb:hover{background:rgba(0,245,255,0.3)}
+
+/* ── MOBILE OVERLAY ── */
+#overlay{
+display:none;position:fixed;inset:0;z-index:190;
+background:rgba(0,0,0,0.6);backdrop-filter:blur(4px);
+}
+#overlay.show{display:block}
+
+/* ── MOBILE ── */
+@media(max-width:768px){
+  :root{--sidebar-w:240px}
+  #sidebar{transform:translateX(calc(-1 * var(--sidebar-w)))}
+  #sidebar.open{transform:translateX(0)}
+  #topbar{left:0!important}
+  #main{margin-left:0!important}
+  .charts-row-2,.charts-row-3{grid-template-columns:1fr}
+  .kpi-grid{grid-template-columns:1fr 1fr}
+  .topbar-search{display:none}
+  .time-display{display:none}
+}
+@media(max-width:480px){
+  #main{padding:14px}
+  .kpi-grid{grid-template-columns:1fr}
+  .kpi-value{font-size:1.6rem}
+}
+
+/* ── GLOW TEXT ── */
+.glow-cyan{color:var(--neon-cyan);text-shadow:0 0 12px rgba(0,245,255,0.5)}
+.glow-maroon{color:var(--maroon-glow);text-shadow:0 0 12px rgba(198,42,63,0.5)}
+
+/* ── SUPPLIER TABLE ── */
+.supplier-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-bottom:24px}
+.supplier-card{
+background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:var(--radius-lg);padding:18px;
+transition:transform 0.2s,border-color 0.2s;
+}
+.supplier-card:hover{transform:translateY(-3px);border-color:rgba(0,245,255,0.2)}
+.sup-name{font-weight:600;font-size:0.88rem;color:var(--text-primary);margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
+.sup-score{font-family:var(--font-display);font-size:1.3rem;font-weight:800;color:var(--neon-cyan)}
+.sup-row{display:flex;justify-content:space-between;font-size:0.73rem;color:var(--text-muted);margin-bottom:5px}
+.sup-bar{height:4px;background:rgba(255,255,255,0.06);border-radius:99px;margin:8px 0}
+.sup-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--maroon-bright),var(--neon-cyan));transition:width 1s ease}
+
+/* ── ANALYTICS EXTRA ── */
+.analytics-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:24px}
+@media(max-width:900px){.analytics-row{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.analytics-row{grid-template-columns:1fr}}
+
+/* ── INVENTORY TABLE ── */
+.inv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:20px}
+.inv-card{
+background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:var(--radius-lg);padding:16px;
+}
+.inv-cat{font-size:0.65rem;letter-spacing:2px;color:var(--text-muted);margin-bottom:6px;text-transform:uppercase}
+.inv-num{font-family:var(--font-display);font-size:1.5rem;font-weight:800;color:#fff}
+.inv-bar{height:3px;background:rgba(255,255,255,0.05);border-radius:99px;margin-top:10px}
+.inv-fill{height:100%;border-radius:99px}
+</style>
+</head>
+<body>
+
+<!-- LOADER -->
+<div id="loader">
+  <div class="loader-logo">NEXUSCHAIN</div>
+  <div class="loader-bar-wrap"><div class="loader-bar"></div></div>
+  <div class="loader-text">INITIALIZING SUPPLY CHAIN INTELLIGENCE...</div>
+</div>
+
+<!-- MOBILE OVERLAY -->
+<div id="overlay" onclick="closeSidebar()"></div>
+
+<!-- SIDEBAR -->
+<nav id="sidebar">
+  <div class="sidebar-header">
+    <div class="logo-3d">
+      <svg class="logo-svg" viewBox="0 0 42 42" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="lg1" x1="0" y1="0" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#c62a3f"/>
+            <stop offset="50%" stop-color="#00f5ff"/>
+            <stop offset="100%" stop-color="#6b0f1a"/>
+          </linearGradient>
+          <filter id="gf"><feGaussianBlur stdDeviation="1.5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        </defs>
+        <polygon points="21,4 38,13 38,29 21,38 4,29 4,13" stroke="url(#lg1)" stroke-width="1.5" fill="none" filter="url(#gf)">
+          <animateTransform attributeName="transform" type="rotate" from="0 21 21" to="360 21 21" dur="12s" repeatCount="indefinite"/>
+        </polygon>
+        <polygon points="21,10 32,16 32,26 21,32 10,26 10,16" stroke="url(#lg1)" stroke-width="1" fill="rgba(0,245,255,0.06)">
+          <animateTransform attributeName="transform" type="rotate" from="360 21 21" to="0 21 21" dur="8s" repeatCount="indefinite"/>
+        </polygon>
+        <circle cx="21" cy="21" r="4" fill="url(#lg1)" opacity="0.9">
+          <animate attributeName="r" values="3;5;3" dur="3s" repeatCount="indefinite"/>
+          <animate attributeName="opacity" values="0.7;1;0.7" dur="3s" repeatCount="indefinite"/>
+        </circle>
+      </svg>
+    </div>
+    <div class="logo-mark">
+      <span>NEXUS</span>
+      <span>CHAIN</span>
+      <small>SUPPLY INTELLIGENCE</small>
+    </div>
+  </div>
+  <div class="sidebar-nav">
+    <div class="nav-group-label">Core</div>
+    <div class="nav-item active" onclick="navigate('dashboard',this)"><i class="fa-solid fa-chart-line"></i> Dashboard</div>
+    <div class="nav-item" onclick="navigate('inventory',this)"><i class="fa-solid fa-boxes-stacked"></i> Inventory</div>
+    <div class="nav-item" onclick="navigate('orders',this)"><i class="fa-solid fa-cart-flatbed"></i> Orders <span class="nav-badge" id="nb-orders">...</span></div>
+    <div class="nav-group-label">Network</div>
+    <div class="nav-item" onclick="navigate('suppliers',this)"><i class="fa-solid fa-truck-fast"></i> Suppliers</div>
+    <div class="nav-item" onclick="navigate('analytics',this)"><i class="fa-solid fa-brain-circuit"></i> Analytics</div>
+    <div class="nav-group-label">System</div>
+    <div class="nav-item"><i class="fa-solid fa-gear"></i> Settings</div>
+    <div class="nav-item"><i class="fa-solid fa-circle-question"></i> Help</div>
+  </div>
+  <div class="sidebar-footer">
+    <div class="user-card">
+      <div class="avatar">AR</div>
+      <div class="user-info">
+        <div class="user-name">Ashwik Bire</div>
+        <div class="user-role">SCM Analyst</div>
+      </div>
+      <div class="status-dot"></div>
+    </div>
+  </div>
+</nav>
+
+<!-- TOPBAR -->
+<header id="topbar">
+  <button class="topbar-toggle" onclick="toggleSidebar()"><i class="fa-solid fa-bars"></i></button>
+  <div class="topbar-breadcrumb">NEXUSCHAIN / <span id="breadcrumb-label">DASHBOARD</span></div>
+  <div class="topbar-search">
+    <i class="fa-solid fa-magnifying-glass"></i>
+    <input type="text" placeholder="Search orders, products..." id="globalSearch" oninput="globalSearchFn(this.value)"/>
+  </div>
+  <div class="topbar-actions">
+    <button class="top-btn" onclick="navigate('orders',null)"><i class="fa-solid fa-bell"></i><span class="badge" id="alert-badge">4</span></button>
+    <button class="top-btn"><i class="fa-solid fa-arrows-rotate" id="refresh-icon" onclick="refreshData()"></i></button>
+    <div class="time-display" id="clock">--:--:--</div>
+  </div>
+</header>
+
+<!-- MAIN -->
+<main id="main">
+
+  <!-- DASHBOARD -->
+  <section class="section active" id="sec-dashboard">
+    <div class="section-title"><i class="fa-solid fa-chart-line glow-cyan"></i> SUPPLY CHAIN DASHBOARD</div>
+
+    <div class="kpi-grid" id="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <div class="kpi-icon cyan"><i class="fa-solid fa-cart-flatbed"></i></div>
+          <div class="kpi-trend up" id="kpi-orders-trend">+12.4%</div>
+        </div>
+        <div class="kpi-value" id="kpi-orders">—</div>
+        <div class="kpi-label">Total Orders</div>
+        <div class="kpi-bar"><div class="kpi-bar-fill" style="background:linear-gradient(90deg,var(--neon-cyan),var(--neon-teal));width:78%"></div></div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <div class="kpi-icon maroon"><i class="fa-solid fa-sack-dollar"></i></div>
+          <div class="kpi-trend up" id="kpi-rev-trend">+8.7%</div>
+        </div>
+        <div class="kpi-value" id="kpi-revenue">—</div>
+        <div class="kpi-label">Total Revenue</div>
+        <div class="kpi-bar"><div class="kpi-bar-fill" style="background:linear-gradient(90deg,var(--maroon-bright),var(--maroon-glow));width:65%"></div></div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <div class="kpi-icon purple"><i class="fa-solid fa-boxes-stacked"></i></div>
+          <div class="kpi-trend down">-2.1%</div>
+        </div>
+        <div class="kpi-value" id="kpi-inventory">—</div>
+        <div class="kpi-label">Total Units in Stock</div>
+        <div class="kpi-bar"><div class="kpi-bar-fill" style="background:linear-gradient(90deg,var(--neon-purple),var(--neon-blue));width:55%"></div></div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <div class="kpi-icon gold"><i class="fa-solid fa-clock"></i></div>
+          <div class="kpi-trend up">+5.2%</div>
+        </div>
+        <div class="kpi-value" id="kpi-delivery">—</div>
+        <div class="kpi-label">Avg Delivery Days</div>
+        <div class="kpi-bar"><div class="kpi-bar-fill" style="background:linear-gradient(90deg,var(--neon-gold),var(--neon-green));width:72%"></div></div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <div class="kpi-icon green"><i class="fa-solid fa-circle-check"></i></div>
+          <div class="kpi-trend up">+3.6%</div>
+        </div>
+        <div class="kpi-value" id="kpi-delivered">—</div>
+        <div class="kpi-label">Delivered Orders</div>
+        <div class="kpi-bar"><div class="kpi-bar-fill" style="background:linear-gradient(90deg,var(--neon-green),var(--neon-teal));width:82%"></div></div>
+      </div>
+    </div>
+
+    <div class="charts-row charts-row-3">
+      <div class="chart-card">
+        <div class="chart-header">
+          <div class="chart-title">MONTHLY REVENUE TREND</div>
+          <div class="chart-badge">LIVE</div>
+        </div>
+        <div class="chart-wrap"><canvas id="chartLine"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header">
+          <div class="chart-title">INVENTORY DISTRIBUTION</div>
+          <div class="chart-badge">BY CATEGORY</div>
+        </div>
+        <div class="chart-wrap"><canvas id="chartDonut"></canvas></div>
+      </div>
+    </div>
+
+    <div class="charts-row charts-row-2">
+      <div class="chart-card">
+        <div class="chart-header">
+          <div class="chart-title">SUPPLIER PERFORMANCE SCORE</div>
+          <div class="chart-badge">ALL SUPPLIERS</div>
+        </div>
+        <div class="chart-wrap"><canvas id="chartBar"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header">
+          <div class="chart-title">ORDER STATUS BREAKDOWN</div>
+          <div class="chart-badge">CURRENT</div>
+        </div>
+        <div class="chart-wrap"><canvas id="chartStatus"></canvas></div>
+      </div>
+    </div>
+
+    <div class="alerts-panel">
+      <div class="section-title" style="font-size:0.72rem;margin-bottom:14px"><i class="fa-solid fa-triangle-exclamation glow-maroon"></i> ALERTS & NOTIFICATIONS</div>
+      <div id="alerts-list"></div>
+    </div>
+  </section>
+
+  <!-- INVENTORY -->
+  <section class="section" id="sec-inventory">
+    <div class="section-title"><i class="fa-solid fa-boxes-stacked glow-cyan"></i> INVENTORY MANAGEMENT</div>
+    <div class="inv-grid" id="inv-grid"></div>
+    <div class="charts-row charts-row-2">
+      <div class="chart-card">
+        <div class="chart-header"><div class="chart-title">INVENTORY VALUE BY CATEGORY</div><div class="chart-badge">₹ VALUE</div></div>
+        <div class="chart-wrap"><canvas id="chartInvBar"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header"><div class="chart-title">STOCK QUANTITY BY REGION</div><div class="chart-badge">ALL REGIONS</div></div>
+        <div class="chart-wrap"><canvas id="chartInvRegion"></canvas></div>
+      </div>
+    </div>
+    <div class="table-card">
+      <div class="table-toolbar">
+        <div class="chart-title" style="font-family:var(--font-display);font-size:0.7rem;letter-spacing:2px">INVENTORY DETAIL TABLE</div>
+        <div class="table-search"><i class="fa-solid fa-magnifying-glass"></i><input type="text" placeholder="Search product..." id="invSearch" oninput="filterInvTable(this.value)"/></div>
+        <div class="table-count" id="inv-count"></div>
+      </div>
+      <div style="overflow-x:auto"><table class="data-table" id="inv-table">
+        <thead><tr>
+          <th onclick="sortTable('inv',0)">Product</th>
+          <th onclick="sortTable('inv',1)">Category</th>
+          <th onclick="sortTable('inv',2)">Total Qty</th>
+          <th onclick="sortTable('inv',3)">Total Cost</th>
+          <th onclick="sortTable('inv',4)">Total Revenue</th>
+          <th onclick="sortTable('inv',5)">Orders</th>
+        </tr></thead>
+        <tbody id="inv-tbody"></tbody>
+      </table></div>
+      <div class="table-pagination" id="inv-pagination"></div>
+    </div>
+  </section>
+
+  <!-- ORDERS -->
+  <section class="section" id="sec-orders">
+    <div class="section-title"><i class="fa-solid fa-cart-flatbed glow-cyan"></i> ORDER MANAGEMENT</div>
+    <div class="mini-metrics" id="order-mini"></div>
+    <div class="table-card">
+      <div class="table-toolbar">
+        <div class="table-search"><i class="fa-solid fa-magnifying-glass"></i><input type="text" placeholder="Order ID, product, supplier..." id="ordSearch" oninput="filterOrdTable(this.value)"/></div>
+        <button class="filter-btn active" onclick="filterOrderStatus('all',this)">All</button>
+        <button class="filter-btn" onclick="filterOrderStatus('Delivered',this)">Delivered</button>
+        <button class="filter-btn" onclick="filterOrderStatus('In Transit',this)">In Transit</button>
+        <button class="filter-btn" onclick="filterOrderStatus('Processing',this)">Processing</button>
+        <button class="filter-btn" onclick="filterOrderStatus('Cancelled',this)">Cancelled</button>
+        <div class="table-count" id="ord-count"></div>
+      </div>
+      <div style="overflow-x:auto"><table class="data-table" id="ord-table">
+        <thead><tr>
+          <th onclick="sortTable('ord',0)">Order ID</th>
+          <th onclick="sortTable('ord',1)">Product</th>
+          <th onclick="sortTable('ord',2)">Category</th>
+          <th onclick="sortTable('ord',3)">Supplier</th>
+          <th onclick="sortTable('ord',4)">Region</th>
+          <th onclick="sortTable('ord',5)">Order Date</th>
+          <th onclick="sortTable('ord',6)">Delivery Date</th>
+          <th onclick="sortTable('ord',7)">Status</th>
+          <th onclick="sortTable('ord',8)">Qty</th>
+          <th onclick="sortTable('ord',9)">Revenue</th>
+        </tr></thead>
+        <tbody id="ord-tbody"></tbody>
+      </table></div>
+      <div class="table-pagination" id="ord-pagination"></div>
+    </div>
+  </section>
+
+  <!-- SUPPLIERS -->
+  <section class="section" id="sec-suppliers">
+    <div class="section-title"><i class="fa-solid fa-truck-fast glow-cyan"></i> SUPPLIER NETWORK</div>
+    <div class="supplier-grid" id="supplier-grid"></div>
+    <div class="chart-card" style="margin-bottom:24px">
+      <div class="chart-header"><div class="chart-title">SUPPLIER REVENUE COMPARISON</div><div class="chart-badge">ALL</div></div>
+      <div class="chart-wrap" style="height:300px"><canvas id="chartSupRev"></canvas></div>
+    </div>
+  </section>
+
+  <!-- ANALYTICS -->
+  <section class="section" id="sec-analytics">
+    <div class="section-title"><i class="fa-solid fa-brain-circuit glow-cyan"></i> ADVANCED ANALYTICS</div>
+    <div class="analytics-row">
+      <div class="chart-card">
+        <div class="chart-header"><div class="chart-title">YEARLY REVENUE</div></div>
+        <div class="chart-wrap"><canvas id="chartYearRev"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header"><div class="chart-title">ORDERS BY REGION</div></div>
+        <div class="chart-wrap"><canvas id="chartRegion"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header"><div class="chart-title">CANCELLATION RATE</div></div>
+        <div class="chart-wrap"><canvas id="chartCancel"></canvas></div>
+      </div>
+    </div>
+    <div class="charts-row charts-row-2">
+      <div class="chart-card">
+        <div class="chart-header"><div class="chart-title">TOP 10 PRODUCTS BY REVENUE</div></div>
+        <div class="chart-wrap" style="height:300px"><canvas id="chartTopProd"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header"><div class="chart-title">DELIVERY DAYS DISTRIBUTION</div></div>
+        <div class="chart-wrap" style="height:300px"><canvas id="chartDelivDist"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+// ══════════════════════════════════════════════
+// GLOBAL STATE
+// ══════════════════════════════════════════════
+let allData = [];
+let ordData = [];
+let ordFiltered = [];
+let invAgg = [];
+let invFiltered = [];
+let currentSection = 'dashboard';
+let ordPage = 1, ordPageSize = 15;
+let invPage = 1, invPageSize = 15;
+let ordSortCol = -1, ordSortDir = 1;
+let invSortCol = -1, invSortDir = 1;
+let ordStatusFilter = 'all';
+let ordSearchVal = '';
+let invSearchVal = '';
+let chartsInited = {};
+
+// Chart defaults
+Chart.defaults.color = '#8bafc4';
+Chart.defaults.borderColor = 'rgba(0,245,255,0.07)';
+
+const NEON_PALETTE = [
+  'rgba(0,245,255,0.85)','rgba(198,42,63,0.85)','rgba(168,85,247,0.85)',
+  'rgba(255,215,0,0.85)','rgba(0,255,136,0.85)','rgba(0,128,255,0.85)',
+  'rgba(255,100,100,0.85)','rgba(0,210,180,0.85)','rgba(255,165,0,0.85)','rgba(180,80,255,0.85)'
+];
+const NEON_BORDER = NEON_PALETTE.map(c=>c.replace('0.85','1'));
+
+// ── Clock ──
+function updateClock(){
+  const n=new Date();
+  document.getElementById('clock').textContent=
+    n.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+setInterval(updateClock,1000); updateClock();
+
+// ── CSV Embed (inline, tiny sample replaced by fetch) ──
+// We'll embed the CSV as a JS string blob approach via fetch of same-dir file
+// If CSV not found, generate synthetic fallback
+async function loadCSV(){
+  try{
+    // Try to fetch external CSV
+    const r = await fetch('supply_chain_data.csv');
+    if(!r.ok) throw new Error('no csv');
+    const text = await r.text();
+    return text;
+  } catch(e){
+    // Synthetic fallback (600 rows for demo if CSV missing)
+    return generateSyntheticCSV(600);
+  }
+}
+
+function generateSyntheticCSV(n){
+  const products=[["Laptop Pro X1","Electronics"],["Steel Beam A","Raw Materials"],["Cotton T-Shirt","Apparel"],["Vitamin C 500","Pharmaceuticals"],["Desk Chair","Furniture"],["Wheat Flour","Food & Beverage"],["Wireless Mouse","Electronics"],["Copper Wire B","Raw Materials"],["Denim Jeans","Apparel"],["Omega-3 Caps","Pharmaceuticals"]];
+  const suppliers=["TechVision Inc","GlobalParts Co","SwiftSupply Ltd","AsiaPac Traders","EuroSource GmbH","PrimeMfg Corp","NovaTech Solutions","QuickDeliver Inc","OmegaSupply Co","AlphaGoods Ltd"];
+  const regions=["North America","Europe","Asia Pacific","South Asia","Middle East","Latin America","Africa","Oceania"];
+  const statuses=["Delivered","In Transit","Processing","Cancelled","Pending","Returned"];
+  const sw=[0.45,0.20,0.15,0.07,0.08,0.05];
+  let rows=["OrderID,Product,Category,Supplier,Region,OrderDate,DeliveryDate,Status,Quantity,Cost,Revenue,DeliveryDays"];
+  const sd=new Date("2022-01-01");
+  function rndDate(){const d=new Date(sd.getTime()+Math.random()*3*365*86400000);return d.toISOString().slice(0,10);}
+  for(let i=1;i<=n;i++){
+    const[p,cat]=products[Math.floor(Math.random()*products.length)];
+    const sup=suppliers[Math.floor(Math.random()*suppliers.length)];
+    const reg=regions[Math.floor(Math.random()*regions.length)];
+    const od=rndDate();
+    const dd=Math.floor(Math.random()*44)+2;
+    const ddate=new Date(new Date(od).getTime()+dd*86400000).toISOString().slice(0,10);
+    let rnd=Math.random(),cum=0,st="Delivered";
+    for(let j=0;j<statuses.length;j++){cum+=sw[j];if(rnd<cum){st=statuses[j];break;}}
+    const qty=Math.floor(Math.random()*500)+1;
+    const cost=(Math.random()*2000+5).toFixed(2);
+    const rev=(cost*qty*(1+Math.random()*0.4+0.08)).toFixed(2);
+    rows.push(`ORD-${String(i).padStart(5,'0')},${p},${cat},${sup},${reg},${od},${ddate},${st},${qty},${(cost*qty).toFixed(2)},${rev},${dd}`);
+  }
+  return rows.join('\n');
+}
+
+// ══════════════════════════════════════════════
+// NAVIGATION
+// ══════════════════════════════════════════════
+function navigate(sec, el){
+  if(currentSection===sec && !el) return;
+  currentSection=sec;
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.getElementById('sec-'+sec).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  if(el) el.classList.add('active');
+  else document.querySelectorAll('.nav-item').forEach(n=>{if(n.textContent.toLowerCase().includes(sec)) n.classList.add('active');});
+  document.getElementById('breadcrumb-label').textContent=sec.toUpperCase();
+  if(window.innerWidth<=768) closeSidebar();
+  // Lazy init charts
+  if(sec==='inventory' && !chartsInited.inventory) initInventoryCharts();
+  if(sec==='analytics' && !chartsInited.analytics) initAnalyticsCharts();
+  if(sec==='suppliers' && !chartsInited.suppliers) initSuppliersCharts();
+}
+
+function toggleSidebar(){
+  const sb=document.getElementById('sidebar');
+  const tb=document.getElementById('topbar');
+  const mn=document.getElementById('main');
+  const ov=document.getElementById('overlay');
+  if(window.innerWidth<=768){
+    sb.classList.toggle('open');
+    ov.classList.toggle('show');
+  } else {
+    sb.classList.toggle('collapsed');
+    tb.classList.toggle('full');
+    mn.classList.toggle('full');
+  }
+}
+function closeSidebar(){
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('overlay').classList.remove('show');
+}
+
+// ══════════════════════════════════════════════
+// DATA PROCESSING
+// ══════════════════════════════════════════════
+function processData(data){
+  allData = data;
+  ordData = [...data];
+  ordFiltered = [...data];
+
+  // KPIs
+  const totalOrders = data.length;
+  const totalRev = data.reduce((s,r)=>s+parseFloat(r.Revenue||0),0);
+  const totalQty = data.reduce((s,r)=>s+parseInt(r.Quantity||0),0);
+  const avgDel = data.reduce((s,r)=>s+parseInt(r.DeliveryDays||0),0)/data.length;
+  const delivered = data.filter(r=>r.Status==='Delivered').length;
+
+  animateCounter('kpi-orders',totalOrders,0,'');
+  animateCounter('kpi-revenue',totalRev,0,'₹',true);
+  animateCounter('kpi-inventory',totalQty,0,'');
+  document.getElementById('kpi-delivery').textContent=avgDel.toFixed(1)+' d';
+  animateCounter('kpi-delivered',delivered,0,'');
+  document.getElementById('nb-orders').textContent=totalOrders.toLocaleString();
+
+  buildAlerts(data);
+  buildDashboardCharts(data);
+  buildOrderTable(data);
+  buildInvAgg(data);
+  buildOrderMini(data);
+  buildSupplierCards(data);
+}
+
+function animateCounter(id,target,start,prefix,isCurrency=false){
+  const el=document.getElementById(id);
+  if(!el) return;
+  const dur=1200,steps=60;
+  let step=0;
+  const inc=(target-start)/steps;
+  const timer=setInterval(()=>{
+    step++;
+    const val=start+(inc*step);
+    if(isCurrency){
+      el.textContent=prefix+formatCurrency(val);
+    } else {
+      el.textContent=prefix+Math.round(val).toLocaleString();
+    }
+    if(step>=steps){
+      if(isCurrency) el.textContent=prefix+formatCurrency(target);
+      else el.textContent=prefix+Math.round(target).toLocaleString();
+      clearInterval(timer);
+    }
+  },dur/steps);
+}
+
+function formatCurrency(n){
+  if(n>=1e7) return (n/1e7).toFixed(1)+'Cr';
+  if(n>=1e5) return (n/1e5).toFixed(1)+'L';
+  return n.toLocaleString('en-IN',{maximumFractionDigits:0});
+}
+
+// ══════════════════════════════════════════════
+// ALERTS
+// ══════════════════════════════════════════════
+function buildAlerts(data){
+  const cancelled=data.filter(r=>r.Status==='Cancelled').length;
+  const pending=data.filter(r=>r.Status==='Pending').length;
+  const inTransit=data.filter(r=>r.Status==='In Transit').length;
+  const delRate=((data.filter(r=>r.Status==='Delivered').length/data.length)*100).toFixed(1);
+
+  const alerts=[
+    {type:'a-critical',icon:'fa-circle-xmark',msg:`${cancelled.toLocaleString()} cancelled orders detected — review supplier reliability`,time:'2 min ago'},
+    {type:'a-warning',icon:'fa-triangle-exclamation',msg:`${pending.toLocaleString()} orders pending fulfillment — action required`,time:'15 min ago'},
+    {type:'a-info',icon:'fa-truck-fast',msg:`${inTransit.toLocaleString()} shipments currently in transit across all regions`,time:'1 hr ago'},
+    {type:'a-success',icon:'fa-circle-check',msg:`Delivery success rate at ${delRate}% — exceeding Q4 target of 42%`,time:'3 hr ago'},
+  ];
+
+  const list=document.getElementById('alerts-list');
+  list.innerHTML=alerts.map(a=>`
+    <div class="alert-item">
+      <div class="alert-dot ${a.type}"><i class="fa-solid ${a.icon}"></i></div>
+      <div class="alert-content">
+        <div class="alert-msg">${a.msg}</div>
+        <div class="alert-time">${a.time}</div>
+      </div>
+    </div>`).join('');
+  document.getElementById('alert-badge').textContent=alerts.length;
+}
+
+// ══════════════════════════════════════════════
+// DASHBOARD CHARTS
+// ══════════════════════════════════════════════
+function buildDashboardCharts(data){
+  // Monthly revenue line chart
+  const monthly={};
+  data.forEach(r=>{
+    const d=r.OrderDate||'';
+    const ym=d.slice(0,7);
+    if(ym) monthly[ym]=(monthly[ym]||0)+parseFloat(r.Revenue||0);
+  });
+  const months=Object.keys(monthly).sort();
+  const monthVals=months.map(m=>monthly[m]/1e6);
+
+  const ctxLine=document.getElementById('chartLine').getContext('2d');
+  const gradLine=ctxLine.createLinearGradient(0,0,0,240);
+  gradLine.addColorStop(0,'rgba(0,245,255,0.3)');
+  gradLine.addColorStop(1,'rgba(0,245,255,0.01)');
+  new Chart(ctxLine,{type:'line',data:{
+    labels:months.map(m=>{const[y,mo]=m.split('-');return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][parseInt(mo)-1]+' '+y.slice(2);}),
+    datasets:[{label:'Revenue (₹M)',data:monthVals,borderColor:'#00f5ff',backgroundColor:gradLine,borderWidth:2,pointRadius:3,pointBackgroundColor:'#00f5ff',pointBorderColor:'#040608',fill:true,tension:0.45}]
+  },options:{...chartOpts(),plugins:{legend:{display:false}}}});
+
+  // Donut
+  const catQty={};
+  data.forEach(r=>{catQty[r.Category]=(catQty[r.Category]||0)+parseInt(r.Quantity||0);});
+  const cats=Object.keys(catQty);
+  new Chart(document.getElementById('chartDonut').getContext('2d'),{type:'doughnut',data:{
+    labels:cats,
+    datasets:[{data:cats.map(c=>catQty[c]),backgroundColor:NEON_PALETTE,borderColor:'#070b10',borderWidth:2,hoverOffset:8}]
+  },options:{...chartOpts(),cutout:'70%',plugins:{legend:{position:'bottom',labels:{boxWidth:10,padding:12,font:{size:10}}}}}});
+
+  // Bar supplier performance (by avg delivery days, inverted)
+  const supDel={},supCnt={};
+  data.forEach(r=>{supDel[r.Supplier]=(supDel[r.Supplier]||0)+parseInt(r.DeliveryDays||0);supCnt[r.Supplier]=(supCnt[r.Supplier]||0)+1;});
+  const sups=Object.keys(supDel);
+  const supScores=sups.map(s=>Math.max(0,100-((supDel[s]/supCnt[s]-2)/43*100)).toFixed(1));
+  const ctxBar=document.getElementById('chartBar').getContext('2d');
+  const gradBar=ctxBar.createLinearGradient(0,0,0,240);
+  gradBar.addColorStop(0,'rgba(198,42,63,0.9)');gradBar.addColorStop(1,'rgba(0,245,255,0.7)');
+  new Chart(ctxBar,{type:'bar',data:{
+    labels:sups.map(s=>s.split(' ')[0]),
+    datasets:[{label:'Score',data:supScores,backgroundColor:gradBar,borderRadius:6,borderSkipped:false}]
+  },options:{...chartOpts(),plugins:{legend:{display:false}},scales:{y:{min:0,max:100,grid:{color:'rgba(255,255,255,0.04)'},ticks:{font:{size:9}}},x:{grid:{display:false},ticks:{font:{size:9}}}}}});
+
+  // Status doughnut
+  const statMap={};
+  data.forEach(r=>{statMap[r.Status]=(statMap[r.Status]||0)+1;});
+  const stats=Object.keys(statMap);
+  new Chart(document.getElementById('chartStatus').getContext('2d'),{type:'doughnut',data:{
+    labels:stats,
+    datasets:[{data:stats.map(s=>statMap[s]),backgroundColor:NEON_PALETTE,borderColor:'#070b10',borderWidth:2,hoverOffset:6}]
+  },options:{...chartOpts(),cutout:'65%',plugins:{legend:{position:'right',labels:{boxWidth:10,padding:10,font:{size:10}}}}}});
+}
+
+function chartOpts(){
+  return {responsive:true,maintainAspectRatio:false,animation:{duration:900,easing:'easeOutQuart'},plugins:{tooltip:{backgroundColor:'rgba(6,10,18,0.95)',titleFont:{family:"'Orbitron',monospace",size:10},bodyFont:{family:"'Inter',sans-serif",size:11},borderColor:'rgba(0,245,255,0.2)',borderWidth:1,padding:10},legend:{labels:{color:'#8bafc4',font:{family:"'Inter',sans-serif",size:11}}}}};
+}
+
+// ══════════════════════════════════════════════
+// ORDER TABLE
+// ══════════════════════════════════════════════
+function buildOrderTable(data){
+  ordFiltered=[...data];
+  applyOrdFilters();
+}
+
+function filterOrdTable(v){ ordSearchVal=v; ordPage=1; applyOrdFilters(); }
+function filterOrderStatus(s,el){
+  ordStatusFilter=s; ordPage=1;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  applyOrdFilters();
+}
+
+function applyOrdFilters(){
+  ordFiltered=ordData.filter(r=>{
+    const matchStatus=ordStatusFilter==='all'||r.Status===ordStatusFilter;
+    const q=ordSearchVal.toLowerCase();
+    const matchSearch=!q||r.OrderID.toLowerCase().includes(q)||r.Product.toLowerCase().includes(q)||r.Supplier.toLowerCase().includes(q)||r.Region.toLowerCase().includes(q)||r.Status.toLowerCase().includes(q);
+    return matchStatus&&matchSearch;
+  });
+  renderOrdTable();
+}
+
+function renderOrdTable(){
+  const tbody=document.getElementById('ord-tbody');
+  const start=(ordPage-1)*ordPageSize;
+  const pageData=ordFiltered.slice(start,start+ordPageSize);
+  tbody.innerHTML=pageData.map(r=>`<tr>
+    <td style="font-family:var(--font-mono);color:var(--neon-cyan);font-size:0.72rem">${r.OrderID}</td>
+    <td style="color:var(--text-primary)">${r.Product}</td>
+    <td>${r.Category}</td>
+    <td>${r.Supplier}</td>
+    <td>${r.Region}</td>
+    <td>${r.OrderDate}</td>
+    <td>${r.DeliveryDate}</td>
+    <td><span class="status-pill ${statusClass(r.Status)}">${r.Status}</span></td>
+    <td style="text-align:right;font-family:var(--font-mono)">${parseInt(r.Quantity).toLocaleString()}</td>
+    <td style="text-align:right;color:var(--neon-green);font-family:var(--font-mono)">₹${parseFloat(r.Revenue).toLocaleString('en-IN',{maximumFractionDigits:0})}</td>
+  </tr>`).join('');
+  document.getElementById('ord-count').textContent=`${ordFiltered.length.toLocaleString()} records`;
+  renderPagination('ord-pagination','ord',ordFiltered.length,ordPage,ordPageSize,(p)=>{ordPage=p;renderOrdTable();});
+}
+
+function sortTable(tbl,col){
+  if(tbl==='ord'){
+    if(ordSortCol===col) ordSortDir*=-1; else {ordSortCol=col;ordSortDir=1;}
+    const cols=['OrderID','Product','Category','Supplier','Region','OrderDate','DeliveryDate','Status','Quantity','Revenue'];
+    ordFiltered.sort((a,b)=>{let va=a[cols[col]],vb=b[cols[col]];if(!isNaN(va))va=parseFloat(va),vb=parseFloat(vb);return (va<vb?-1:va>vb?1:0)*ordSortDir;});
+    ordPage=1;renderOrdTable();
+  } else {
+    if(invSortCol===col) invSortDir*=-1; else {invSortCol=col;invSortDir=1;}
+    const cols=['product','category','qty','cost','revenue','orders'];
+    invFiltered.sort((a,b)=>{let va=a[cols[col]],vb=b[cols[col]];if(!isNaN(va))va=parseFloat(va),vb=parseFloat(vb);return (va<vb?-1:va>vb?1:0)*invSortDir;});
+    invPage=1;renderInvTable();
+  }
+}
+
+function statusClass(s){return{'Delivered':'s-delivered','In Transit':'s-transit','Processing':'s-processing','Cancelled':'s-cancelled','Pending':'s-pending','Returned':'s-returned'}[s]||'s-pending';}
+
+function renderPagination(containerId,tbl,total,current,pageSize,cb){
+  const pages=Math.ceil(total/pageSize);
+  const el=document.getElementById(containerId);
+  if(!el) return;
+  const maxShow=5;
+  let html='';
+  html+=`<button class="page-btn" onclick="(${cb.toString()})(${Math.max(1,current-1)})" ${current<=1?'disabled':''}>‹</button>`;
+  let start=Math.max(1,current-2),end=Math.min(pages,start+maxShow-1);
+  if(end-start<maxShow-1) start=Math.max(1,end-maxShow+1);
+  if(start>1) html+=`<button class="page-btn" onclick="(${cb.toString()})(1)">1</button><span style="color:var(--text-muted);padding:0 4px">…</span>`;
+  for(let p=start;p<=end;p++) html+=`<button class="page-btn ${p===current?'active':''}" onclick="(${cb.toString()})(${p})">${p}</button>`;
+  if(end<pages) html+=`<span style="color:var(--text-muted);padding:0 4px">…</span><button class="page-btn" onclick="(${cb.toString()})(${pages})">${pages}</button>`;
+  html+=`<button class="page-btn" onclick="(${cb.toString()})(${Math.min(pages,current+1)})" ${current>=pages?'disabled':''}>›</button>`;
+  html+=`<span class="page-info">Page ${current} of ${pages} · ${total.toLocaleString()} rows</span>`;
+  el.innerHTML=html;
+}
+
+// ══════════════════════════════════════════════
+// ORDER MINI METRICS
+// ══════════════════════════════════════════════
+function buildOrderMini(data){
+  const statMap={};
+  data.forEach(r=>{statMap[r.Status]=(statMap[r.Status]||0)+1;});
+  const metrics=[
+    {icon:'fa-circle-check',color:'var(--neon-green)',val:statMap['Delivered']||0,lbl:'Delivered'},
+    {icon:'fa-truck-fast',color:'var(--neon-blue)',val:statMap['In Transit']||0,lbl:'In Transit'},
+    {icon:'fa-hourglass-half',color:'var(--neon-gold)',val:statMap['Processing']||0,lbl:'Processing'},
+    {icon:'fa-circle-xmark',color:'var(--maroon-glow)',val:statMap['Cancelled']||0,lbl:'Cancelled'},
+    {icon:'fa-clock',color:'var(--neon-purple)',val:statMap['Pending']||0,lbl:'Pending'},
+    {icon:'fa-rotate-left',color:'var(--text-muted)',val:statMap['Returned']||0,lbl:'Returned'},
+  ];
+  document.getElementById('order-mini').innerHTML=metrics.map(m=>`
+    <div class="mini-card">
+      <div class="mini-icon" style="color:${m.color}"><i class="fa-solid ${m.icon}"></i></div>
+      <div><div class="mini-val">${m.val.toLocaleString()}</div><div class="mini-lbl">${m.lbl}</div></div>
+    </div>`).join('');
+}
+
+// ══════════════════════════════════════════════
+// INVENTORY
+// ══════════════════════════════════════════════
+function buildInvAgg(data){
+  const prodMap={};
+  data.forEach(r=>{
+    const k=r.Product;
+    if(!prodMap[k]) prodMap[k]={product:r.Product,category:r.Category,qty:0,cost:0,revenue:0,orders:0};
+    prodMap[k].qty+=parseInt(r.Quantity||0);
+    prodMap[k].cost+=parseFloat(r.Cost||0);
+    prodMap[k].revenue+=parseFloat(r.Revenue||0);
+    prodMap[k].orders++;
+  });
+  invAgg=Object.values(prodMap);
+  invFiltered=[...invAgg];
+
+  // Category cards
+  const catMap={};
+  data.forEach(r=>{catMap[r.Category]=(catMap[r.Category]||0)+parseInt(r.Quantity||0);});
+  const catColors=['#00f5ff','#c62a3f','#a855f7','#ffd700','#00ff88','#0080ff'];
+  const maxCat=Math.max(...Object.values(catMap));
+  const invGrid=document.getElementById('inv-grid');
+  invGrid.innerHTML=Object.entries(catMap).map(([cat,qty],i)=>`
+    <div class="inv-card">
+      <div class="inv-cat">${cat}</div>
+      <div class="inv-num">${qty.toLocaleString()}</div>
+      <div style="font-size:0.65rem;color:var(--text-muted);margin-top:3px">units in stock</div>
+      <div class="inv-bar"><div class="inv-fill" style="background:${catColors[i%catColors.length]};width:${(qty/maxCat*100).toFixed(0)}%;box-shadow:0 0 8px ${catColors[i%catColors.length]}40"></div></div>
+    </div>`).join('');
+
+  renderInvTable();
+}
+
+function filterInvTable(v){ invSearchVal=v; invPage=1;
+  invFiltered=invAgg.filter(r=>r.product.toLowerCase().includes(v.toLowerCase())||r.category.toLowerCase().includes(v.toLowerCase()));
+  renderInvTable();
+}
+
+function renderInvTable(){
+  const tbody=document.getElementById('inv-tbody');
+  const start=(invPage-1)*invPageSize;
+  const pageData=invFiltered.slice(start,start+invPageSize);
+  tbody.innerHTML=pageData.map(r=>`<tr>
+    <td style="color:var(--text-primary);font-weight:500">${r.product}</td>
+    <td>${r.category}</td>
+    <td style="text-align:right;font-family:var(--font-mono)">${r.qty.toLocaleString()}</td>
+    <td style="text-align:right;font-family:var(--font-mono);color:var(--maroon-glow)">₹${(r.cost/1e6).toFixed(1)}M</td>
+    <td style="text-align:right;font-family:var(--font-mono);color:var(--neon-green)">₹${(r.revenue/1e6).toFixed(1)}M</td>
+    <td style="text-align:right;font-family:var(--font-mono)">${r.orders}</td>
+  </tr>`).join('');
+  document.getElementById('inv-count').textContent=`${invFiltered.length} products`;
+  renderPagination('inv-pagination','inv',invFiltered.length,invPage,invPageSize,(p)=>{invPage=p;renderInvTable();});
+}
+
+function initInventoryCharts(){
+  chartsInited.inventory=true;
+  const catVal={},regionQty={};
+  allData.forEach(r=>{
+    catVal[r.Category]=(catVal[r.Category]||0)+parseFloat(r.Revenue||0);
+    regionQty[r.Region]=(regionQty[r.Region]||0)+parseInt(r.Quantity||0);
+  });
+  const cats=Object.keys(catVal),regs=Object.keys(regionQty);
+
+  new Chart(document.getElementById('chartInvBar').getContext('2d'),{type:'bar',data:{
+    labels:cats,
+    datasets:[{label:'Revenue (₹M)',data:cats.map(c=>(catVal[c]/1e6).toFixed(1)),backgroundColor:NEON_PALETTE.slice(0,cats.length),borderRadius:8,borderSkipped:false}]
+  },options:{...chartOpts(),indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{font:{size:9}}},y:{grid:{display:false},ticks:{font:{size:9}}}}}});
+
+  new Chart(document.getElementById('chartInvRegion').getContext('2d'),{type:'bar',data:{
+    labels:regs,
+    datasets:[{label:'Units',data:regs.map(r=>regionQty[r]),backgroundColor:NEON_PALETTE,borderRadius:6,borderSkipped:false}]
+  },options:{...chartOpts(),plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{font:{size:8}}},y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{font:{size:9}}}}}});
+}
+
+// ══════════════════════════════════════════════
+// SUPPLIERS
+// ══════════════════════════════════════════════
+function buildSupplierCards(data){
+  const supMap={};
+  data.forEach(r=>{
+    const s=r.Supplier;
+    if(!supMap[s]) supMap[s]={name:s,orders:0,revenue:0,del:0,cancelled:0};
+    supMap[s].orders++;
+    supMap[s].revenue+=parseFloat(r.Revenue||0);
+    supMap[s].del+=parseInt(r.DeliveryDays||0);
+    if(r.Status==='Cancelled') supMap[s].cancelled++;
+  });
+  const sups=Object.values(supMap).sort((a,b)=>b.revenue-a.revenue);
+  const maxRev=Math.max(...sups.map(s=>s.revenue));
+
+  document.getElementById('supplier-grid').innerHTML=sups.map((s,i)=>{
+    const avgDel=(s.del/s.orders).toFixed(1);
+    const score=Math.max(0,100-((s.del/s.orders-2)/43*100)).toFixed(0);
+    const cancelRate=((s.cancelled/s.orders)*100).toFixed(1);
+    return `<div class="supplier-card">
+      <div class="sup-name">${s.name}<span class="sup-score">${score}</span></div>
+      <div class="sup-row"><span>Total Orders</span><span style="color:var(--text-primary)">${s.orders.toLocaleString()}</span></div>
+      <div class="sup-row"><span>Revenue</span><span style="color:var(--neon-green)">₹${(s.revenue/1e6).toFixed(1)}M</span></div>
+      <div class="sup-row"><span>Avg Delivery</span><span style="color:var(--neon-gold)">${avgDel} days</span></div>
+      <div class="sup-row"><span>Cancel Rate</span><span style="color:${parseFloat(cancelRate)>10?'var(--maroon-glow)':'var(--neon-cyan)'}"> ${cancelRate}%</span></div>
+      <div class="sup-bar"><div class="sup-fill" style="width:${(s.revenue/maxRev*100).toFixed(0)}%"></div></div>
+    </div>`;
+  }).join('');
+}
+
+function initSuppliersCharts(){
+  chartsInited.suppliers=true;
+  const supRev={};
+  allData.forEach(r=>{supRev[r.Supplier]=(supRev[r.Supplier]||0)+parseFloat(r.Revenue||0);});
+  const sups=Object.entries(supRev).sort((a,b)=>b[1]-a[1]);
+  new Chart(document.getElementById('chartSupRev').getContext('2d'),{type:'bar',data:{
+    labels:sups.map(s=>s[0].split(' ')[0]),
+    datasets:[{label:'Revenue (₹M)',data:sups.map(s=>(s[1]/1e6).toFixed(1)),backgroundColor:NEON_PALETTE,borderRadius:10,borderSkipped:false}]
+  },options:{...chartOpts(),plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{font:{size:10}}},y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{font:{size:9}}}}}});
+}
+
+// ══════════════════════════════════════════════
+// ANALYTICS
+// ══════════════════════════════════════════════
+function initAnalyticsCharts(){
+  chartsInited.analytics=true;
+  // Year rev
+  const yearRev={};
+  allData.forEach(r=>{const y=(r.OrderDate||'').slice(0,4);if(y)yearRev[y]=(yearRev[y]||0)+parseFloat(r.Revenue||0);});
+  const years=Object.keys(yearRev).sort();
+  new Chart(document.getElementById('chartYearRev').getContext('2d'),{type:'bar',data:{
+    labels:years,
+    datasets:[{label:'Revenue (₹M)',data:years.map(y=>(yearRev[y]/1e6).toFixed(1)),backgroundColor:['rgba(198,42,63,0.8)','rgba(0,245,255,0.8)','rgba(0,255,136,0.8)'],borderRadius:8,borderSkipped:false}]
+  },options:{...chartOpts(),plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{grid:{color:'rgba(255,255,255,0.04)'}}}}});
+
+  // Region orders
+  const regOrd={};
+  allData.forEach(r=>{regOrd[r.Region]=(regOrd[r.Region]||0)+1;});
+  const regs=Object.entries(regOrd).sort((a,b)=>b[1]-a[1]);
+  new Chart(document.getElementById('chartRegion').getContext('2d'),{type:'doughnut',data:{
+    labels:regs.map(r=>r[0]),
+    datasets:[{data:regs.map(r=>r[1]),backgroundColor:NEON_PALETTE,borderColor:'#070b10',borderWidth:2,hoverOffset:8}]
+  },options:{...chartOpts(),cutout:'55%',plugins:{legend:{position:'bottom',labels:{boxWidth:8,padding:8,font:{size:9}}}}}});
+
+  // Cancel rate by supplier
+  const supStat={};
+  allData.forEach(r=>{
+    if(!supStat[r.Supplier]) supStat[r.Supplier]={total:0,cancel:0};
+    supStat[r.Supplier].total++;
+    if(r.Status==='Cancelled') supStat[r.Supplier].cancel++;
+  });
+  const supList=Object.entries(supStat).map(([k,v])=>({name:k.split(' ')[0],rate:(v.cancel/v.total*100).toFixed(1)})).sort((a,b)=>b.rate-a.rate);
+  new Chart(document.getElementById('chartCancel').getContext('2d'),{type:'bar',data:{
+    labels:supList.map(s=>s.name),
+    datasets:[{label:'Cancel %',data:supList.map(s=>s.rate),backgroundColor:'rgba(198,42,63,0.75)',borderRadius:6,borderSkipped:false}]
+  },options:{...chartOpts(),plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{font:{size:8}}},y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{font:{size:9}}}}}});
+
+  // Top 10 products by revenue
+  const prodRev={};
+  allData.forEach(r=>{prodRev[r.Product]=(prodRev[r.Product]||0)+parseFloat(r.Revenue||0);});
+  const top10=Object.entries(prodRev).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  new Chart(document.getElementById('chartTopProd').getContext('2d'),{type:'bar',data:{
+    labels:top10.map(p=>p[0].length>12?p[0].slice(0,12)+'…':p[0]),
+    datasets:[{label:'Revenue (₹M)',data:top10.map(p=>(p[1]/1e6).toFixed(1)),backgroundColor:NEON_PALETTE,borderRadius:8,borderSkipped:false}]
+  },options:{...chartOpts(),indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{font:{size:9}}},y:{grid:{display:false},ticks:{font:{size:9}}}}}});
+
+  // Delivery days distribution
+  const ddBuckets={};
+  allData.forEach(r=>{const d=parseInt(r.DeliveryDays||0);const b=Math.floor(d/5)*5;const k=`${b}-${b+4}d`;ddBuckets[k]=(ddBuckets[k]||0)+1;});
+  const ddKeys=Object.keys(ddBuckets).sort((a,b)=>parseInt(a)-parseInt(b));
+  const ctxDD=document.getElementById('chartDelivDist').getContext('2d');
+  const gradDD=ctxDD.createLinearGradient(0,0,0,300);
+  gradDD.addColorStop(0,'rgba(168,85,247,0.8)');gradDD.addColorStop(1,'rgba(0,245,255,0.4)');
+  new Chart(ctxDD,{type:'bar',data:{
+    labels:ddKeys,
+    datasets:[{label:'Orders',data:ddKeys.map(k=>ddBuckets[k]),backgroundColor:gradDD,borderRadius:6,borderSkipped:false}]
+  },options:{...chartOpts(),plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{font:{size:9}}},y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{font:{size:9}}}}}});
+}
+
+// ══════════════════════════════════════════════
+// GLOBAL SEARCH
+// ══════════════════════════════════════════════
+function globalSearchFn(v){
+  if(!v.trim()) return;
+  navigate('orders',null);
+  ordSearchVal=v;
+  ordPage=1;
+  applyOrdFilters();
+  document.getElementById('ordSearch').value=v;
+}
+
+// ══════════════════════════════════════════════
+// REFRESH
+// ══════════════════════════════════════════════
+function refreshData(){
+  const icon=document.getElementById('refresh-icon');
+  icon.style.animation='spin 0.8s linear infinite';
+  setTimeout(()=>{icon.style.animation='';},1500);
+}
+
+// ══════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════
+async function init(){
+  const csvText = await loadCSV();
+  const result = Papa.parse(csvText,{header:true,skipEmptyLines:true});
+  processData(result.data);
+  // Hide loader
+  setTimeout(()=>document.getElementById('loader').classList.add('hidden'),400);
+}
+
+// Add spin keyframe
+const spinStyle=document.createElement('style');
+spinStyle.textContent='@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}';
+document.head.appendChild(spinStyle);
+
+init();
+</script>
+</body>
+</html>
